@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Registro de Glucemia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { font-family: Arial; background:#f4f4f4; padding:10px; }
+h2 { text-align:center; }
+
+.card {
+  background:white;
+  padding:10px;
+  margin-bottom:10px;
+  border-radius:10px;
+}
+
+input { width:100%; padding:8px; margin-top:5px; }
+
+button {
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Registro de Glucemia</h2>
+
+<div id="fecha"></div>
+<div id="app"></div>
+
+<canvas id="grafico"></canvas>
+
+<button onclick="exportarPDF()">Exportar a PDF</button>
+
+<script>
+const comidas = ["Desayuno","Almuerzo","Merienda","Cena"];
+
+const hoy = new Date().toISOString().split("T")[0];
+document.getElementById("fecha").innerHTML = "<h3>Fecha: " + hoy + "</h3>";
+
+let datos = JSON.parse(localStorage.getItem("glucemia")) || {};
+
+if (!datos[hoy]) datos[hoy] = {};
+
+function guardar() {
+  localStorage.setItem("glucemia", JSON.stringify(datos));
+}
+
+function color(valor){
+  if(valor < 140) return "green";
+  if(valor < 180) return "yellow";
+  if(valor < 250) return "orange";
+  return "red";
+}
+
+function render(){
+  const app = document.getElementById("app");
+  app.innerHTML = "";
+
+  comidas.forEach(c => {
+    if(!datos[hoy][c]) datos[hoy][c] = { comida:"", glucemia:"" };
+
+    app.innerHTML += `
+      <div class="card">
+        <h3>${c}</h3>
+        <input placeholder="Comida" value="${datos[hoy][c].comida}" onchange="update('${c}','comida',this.value)">
+        <input type="number" placeholder="Glucemia" value="${datos[hoy][c].glucemia}" onchange="update('${c}','glucemia',this.value)">
+      </div>
+    `;
+  });
+
+  guardar();
+  grafico();
+}
+
+function update(campo, tipo, valor){
+  datos[hoy][campo][tipo] = valor;
+  guardar();
+  grafico();
+}
+
+function grafico(){
+  const valores = comidas.map(c => parseInt(datos[hoy][c].glucemia) || 0);
+
+  const ctx = document.getElementById("grafico");
+
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: comidas,
+      datasets: [{
+        data: valores,
+        backgroundColor: valores.map(v => color(v))
+      }]
+    }
+  });
+}
+
+function exportarPDF(){
+  window.print();
+}
+
+// SERVICE WORKER
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+// NOTIFICACIÓN
+if(Notification.permission !== "granted"){
+  Notification.requestPermission();
+}
+
+setTimeout(()=>{
+  if(Notification.permission === "granted"){
+    new Notification("Recordatorio", {
+      body: "No olvides cargar la glucemia ❤️"
+    });
+  }
+}, 5000);
+
+render();
+</script>
+
+</body>
+</html>
